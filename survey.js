@@ -1,6 +1,10 @@
 function surveyCard(p) {
   const e=evidence[p.id] || {}, lines=[];
-  const warn=e.issue || (p.variable ? 'Сценарий зависит от неизвестной '+(p.kind==='карьер'?'глубины.':'высоты.') : '');
+  const warn=e.issue || (e.review ? (e.variants[1]==='А+' ? 'А+ предварительно. При глубине от 30 м матрица даёт В+.' : 'А+ получен только при условном ИГ 1. При любой положительной глубине сценарий меняется.') : '') || (p.variable ? 'Сценарий зависит от неизвестной '+(p.kind==='карьер'?'глубины.':'высоты.') : '');
+  if(e.review){
+    lines.push(e.review);
+    lines.push('Снимок Esri World Imagery, дата съёмки неизвестна. Фактическая глубина не подтверждена.');
+  }
   if(e.water)lines.push('По снимку в карточке № 899 чаша затоплена. Л повышен до 3. Глубины соседних выработок не перенесены.');
   if(e.small)lines.push('Малый контур отмечен в реестре для проверки по снимку.');
   if(e.lic)lines.push('Лицензия в исходной записи — '+e.lic+'. Актуальность требует сверки.');
@@ -29,7 +33,7 @@ for(const {properties:p} of DATA.objects.features){
 }
 function surveyFilter(){
   const label=document.createElement('label');
-  label.innerHTML='<span>Влияние недостающих данных</span><select id="sensitivity" style="display:block;width:100%;font:inherit;padding:5px"><option value="">Все объекты</option><option value="variable">Сценарий меняется</option><option value="fixed">Сценарий сохраняется при смене ИГ</option><option value="known">Глубина или высота указана</option><option value="review">Требуется проверка объекта</option></select>';
+  label.innerHTML='<span>Влияние недостающих данных</span><select id="sensitivity" style="display:block;width:100%;font:inherit;padding:5px"><option value="">Все объекты</option><option value="housing">А+ без подтверждённой глубины (22)</option><option value="variable">Сценарий меняется</option><option value="fixed">Сценарий сохраняется при смене ИГ</option><option value="known">Глубина или высота указана</option><option value="review">Требуется проверка объекта</option></select>';
   document.querySelector('[data-filter="scenario"]').after(label);
   const input=$('sensitivity');
   input.onchange=()=>draw();
@@ -40,5 +44,5 @@ function surveyFilter(){
 }
 function matchesSurvey(p){
   const mode=$('sensitivity')?.value;
-  return !mode || $('color').value==='groups' || mode===(p.scenario==='?'?'review':!p.missing?'known':p.variable?'variable':'fixed');
+  return !mode || $('color').value==='groups' || (mode==='housing' && !!evidence[p.id]?.review) || mode===(p.scenario==='?'?'review':!p.missing?'known':p.variable?'variable':'fixed');
 }
