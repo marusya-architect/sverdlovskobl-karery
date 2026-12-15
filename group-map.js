@@ -57,6 +57,7 @@ const groupMap = (() => {
       ['Правовой режим', 'Сверить границы участков, права, разрешённое использование и действующие ограничения.']
     ];
     if (counts.has('Г+') && counts.has('А+')) checks.push(['Совместимость функций', 'В группе предложены жилой и промышленный сценарии. Необходимо проверить взаимное воздействие и возможность пространственного разделения.']);
+    const uncertain=a.members.filter(p=>p.variable||p.scenario==='?').length;
     const documented = g.edges.filter(e=>e.confirmed).length;
     const geometric = g.edges.filter(e=>!e.confirmed && e.dumpVolume>0 && e.pitVolume>0).length;
     const proximity = g.edges.length-documented-geometric;
@@ -82,7 +83,7 @@ const groupMap = (() => {
     return '<article class="pop group-card"><div class="object-id">ГРУППА · '+esc(g.id)+'</div><h3>'+esc(g.title)+'</h3>'+
       '<div class="sec"><b>Общий сценарий</b>'+esc(a.plan)+'</div>'+
       '<div class="sec"><b>Предварительный вывод</b><strong>'+(a.whole?'Возможен единый сценарий для всей группы.':'Освоение по отдельным участкам.')+'</strong><p>'+esc(a.decision)+'</p>'+
-      '<small>Допустимость освоения требует подтверждения.</small></div>'+
+      '<small>Допустимость освоения требует подтверждения.'+(uncertain?' Участков с неопределённым сценарием — '+uncertain+'. Вывод зависит от уточнения данных.':'')+'</small></div>'+
       '<details><summary>Матрица и сценарии участков</summary><p>Для группы: '+esc(a.scenario)+' · '+SC[a.scenario][0]+'. Строка '+(a.row+1)+', '+(a.score?'ближайшее сочетание':'точное совпадение')+'.</p>'+
       '<p>П / ИГ / Т / Л / И: '+a.profile.join(' / ')+'. Для всей группы взяты наиболее удалённое положение, максимальная инженерная сложность и минимальные Т, Л, И. Это проектное правило объединения.</p>'+
       '<p>'+[...counts].map(([k,n])=>esc(k)+' · '+SC[k][0]+' ('+n+')').join('<br>')+'</p><ul>'+a.members.map(p=>'<li>'+esc(label(p.id))+' — '+esc(p.scenario)+'</li>').join('')+'</ul></details>'+
