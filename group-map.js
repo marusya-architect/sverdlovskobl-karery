@@ -16,20 +16,24 @@ const groupMap = (() => {
   }
 
   // The same allowed criterion levels and row order used by build_data.py.
-  const rules = [
-    [[1,2],[1],[3],[1,2],[3]], [[2,3],[2,3],[3],[2,3],[3]],
-    [[2,3,4],[2,3],[2,3],[3],[2]], [[3,4],[2,3],[2],[1,2],[1,2]],
-    [[4],[3],[2,3],[3],[2,3]], [[4],[3],[1,2],[1],[1]],
-    [[5],[1,2],[1],[1],[1]], [[5],[3],[1],[1],[1]]
-  ];
   function assess(group) {
     const members = ids(group).map(props);
-    const vals = members.map(p => p.criteria);
-    const range = (i,fn) => fn(...vals.map(v => v[i]));
-    const profile = [range(0,Math.max),range(1,Math.max),range(2,Math.min),range(3,Math.min),range(4,Math.min)];
-    const scores = rules.map(row => row.reduce((sum,allowed,i) => sum + Math.min(...allowed.map(u => Math.abs(u-profile[i]))),0));
-    const row = scores.indexOf(Math.min(...scores));
-    const scenario = mx[row][5];
+    let states=[[0,0,3,3,3]];
+    for(const p of members){
+      const unique=new Map();
+      for(const prev of states)for(const v of profiles(p)){
+        const next=v.map((x,i)=>i<2?Math.max(x,prev[i]):Math.min(x,prev[i]));
+        unique.set(next.join(','),next);
+      }
+      states=[...unique.values()];
+    }
+    const options=states.map(v=>evaluateProfile(v));
+    const codes=[...new Set(options.map(r=>r.scenario))];
+    const profile=states[0],row=options[0].row-1,scenario=codes[0];
+    const summary=states.map((v,i)=>v.join(' / ')+' — '+options[i].scenario+' · строка '+options[i].row+' ('+(options[i].score?'ближайшая':'точная')+')').join('<br>');
+    if(codes.length>1 || members.some(p=>p.variable||p.scenario==='?')){
+      return {members,summary,pending:true,whole:false,plan:codes.length>1?'Варианты для группы · '+codes.join(' / '):scenario+' · '+SC[scenario][0]+' (предварительно)',decision:'До уточнения данных нельзя определить, подходит ли единый сценарий всей группе. Варианты расчёта приведены в матрице.'};
+    }
     const types = [...new Set(members.map(p => p.scenario))];
     const conflict = types.includes('Г+') && types.includes('А+');
     let decision;
@@ -40,7 +44,7 @@ const groupMap = (() => {
     else decision = 'Поэтапное освоение по участкам. Различия между индивидуальными строками и групповой оценкой требуют проверки совместимости функций и доступа.';
     const whole = types.length === 1 && types[0] === scenario;
     const plan = whole ? scenario+' · '+SC[scenario][0] : conflict ? 'Поэтапное восстановление с разделением жилых и промышленных площадок' : 'Поэтапное восстановление с разными функциями участков';
-    return {members,profile,row,scenario,decision,whole,plan,score:scores[row]};
+    return {members,profile,row,scenario,decision,whole,plan,summary};
   }
   function card(g) {
     const a = assess(g);
@@ -82,11 +86,10 @@ const groupMap = (() => {
     }).join('');
     return '<article class="pop group-card"><div class="object-id">ГРУППА · '+esc(g.id)+'</div><h3>'+esc(g.title)+'</h3>'+
       '<div class="sec"><b>Общий сценарий</b>'+esc(a.plan)+'</div>'+
-      '<div class="sec"><b>Предварительный вывод</b><strong>'+(a.whole?'Возможен единый сценарий для всей группы.':'Освоение по отдельным участкам.')+'</strong><p>'+esc(a.decision)+'</p>'+
+      '<div class="sec"><b>Предварительный вывод</b><strong>'+(a.pending?'Требуется уточнение.':a.whole?'Возможен единый сценарий для всей группы.':'Освоение по отдельным участкам.')+'</strong><p>'+esc(a.decision)+'</p>'+
       '<small>Допустимость освоения требует подтверждения.'+(uncertain?' Участков с неопределённым сценарием — '+uncertain+'. Вывод зависит от уточнения данных.':'')+'</small></div>'+
-      '<details><summary>Матрица и сценарии участков</summary><p>Для группы: '+esc(a.scenario)+' · '+SC[a.scenario][0]+'. Строка '+(a.row+1)+', '+(a.score?'ближайшее сочетание':'точное совпадение')+'.</p>'+
-      '<p>П / ИГ / Т / Л / И: '+a.profile.join(' / ')+'. Для всей группы взяты наиболее удалённое положение, максимальная инженерная сложность и минимальные Т, Л, И. Это проектное правило объединения.</p>'+
-      '<p>'+[...counts].map(([k,n])=>esc(k)+' · '+SC[k][0]+' ('+n+')').join('<br>')+'</p><ul>'+a.members.map(p=>'<li>'+esc(label(p.id))+' — '+esc(p.scenario)+'</li>').join('')+'</ul></details>'+
+      '<details><summary>Матрица и сценарии участков</summary><p>П / ИГ / Т / Л / И</p><p>'+a.summary+'</p><p>Для всей группы взяты наиболее удалённое положение, максимальная инженерная сложность и минимальные Т, Л, И. Это проектное правило объединения.</p>'+
+      '<p>'+[...counts].map(([k,n])=>esc(k)+' · '+SC[k][0]+' ('+n+')').join('<br>')+'</p><ul>'+a.members.map(p=>'<li>'+esc(label(p.id))+' — '+esc(p.variable?[...new Set(p.outcomes.map(r=>r.scenario))].join(' / '):p.scenario)+'</li>').join('')+'</ul></details>'+
       '<details><summary>Стоп-факторы группы</summary><p><b>Подтверждённые ограничения</b><br>В используемых данных нет документально подтверждённых стоп-факторов. Это не означает отсутствия ограничений.</p>'+
       '<p><b>Требует проверки</b></p><ul>'+checks.map(([n,t])=>'<li><strong>'+n+'</strong>. '+t+'</li>').join('')+'</ul>'+
       '<p><b>Нет данных</b><br>Не представлены заключения об устойчивости, результаты анализов загрязнения, подтверждение безопасного доступа и правовой допустимости.'+(missing?' Без глубины или высоты — '+missing+' объектов.':'')+'</p><p>До завершения проверок допустимость освоения не установлена. Показатели глубины, затопления и доступности служат основаниями для проверки и сами по себе не доказывают запрет.</p></details>'+
